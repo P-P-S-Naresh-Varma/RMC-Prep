@@ -5,7 +5,6 @@ import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import {
-  aiAbuseGuard,
   rateLimit,
   requireVerifiedUser,
   type AuthenticatedRequest,
@@ -14,7 +13,6 @@ import {
   sealExamSessionVault,
   unsealExamSessionVault,
 } from './server/crypto.ts';
-import { runAiTutor } from './server/gemini.ts';
 import {
   getServerQuestionPool,
   RMC_QUESTION_KEYS,
@@ -444,38 +442,6 @@ async function startServer() {
         });
       } catch {
         res.status(400).json({ error: 'Unable to score exam submission.' });
-      }
-    },
-  );
-
-  // Study Assistant strictly grounded in server-side Oracle RMC curriculum with daily & burst quotas
-  app.post(
-    '/api/ai/tutor',
-    requireVerifiedUser,
-    rateLimit(6, 60_000),
-    aiAbuseGuard,
-    async (req: AuthenticatedRequest, res) => {
-      try {
-        const { message, history = [], topicId, weakTopicIds } = req.body ?? {};
-        if (typeof message !== 'string' || message.trim().length < 2 || message.trim().length > 800) {
-          res.status(400).json({ error: 'Please enter a clear question (2 to 800 characters).' });
-          return;
-        }
-        const reply = await runAiTutor({
-          message: message.trim(),
-          history: Array.isArray(history) ? history : [],
-          topicId: typeof topicId === 'string' && topicId.length <= 64 ? topicId : 'ALL',
-          weakTopicIds: Array.isArray(weakTopicIds)
-            ? weakTopicIds.filter((id): id is string => typeof id === 'string' && id.length <= 64)
-            : [],
-        });
-        res.json({ reply });
-      } catch (err) {
-        const msg =
-          err instanceof Error && err.message.includes('temporarily unavailable')
-            ? err.message
-            : 'AI Tutor could not respond right now. Please try again.';
-        res.status(502).json({ error: msg });
       }
     },
   );

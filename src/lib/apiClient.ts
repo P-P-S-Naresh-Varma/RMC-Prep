@@ -7,8 +7,6 @@ import type {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
 const USE_STATIC_MODE = import.meta.env.VITE_STATIC_MODE === 'true' && !API_BASE;
 
-export const isStaticStudyMode = USE_STATIC_MODE;
-
 function apiUrl(path: string): string {
   return API_BASE ? `${API_BASE}${path}` : path;
 }
@@ -113,37 +111,4 @@ export async function submitExamSession(params: {
   const data = (await res.json()) as ExamResultPayload & { error?: string };
   if (!res.ok) throw new Error(data.error || 'Failed to score exam.');
   return data;
-}
-
-export async function askStudyCoach(params: {
-  message: string;
-  history: Array<{ role: 'user' | 'model'; text: string }>;
-  topicId: string;
-  weakTopicIds: string[];
-  token: string | null;
-}): Promise<string> {
-  if (USE_STATIC_MODE) {
-    const { staticLookupStudyNotes } = await import('./staticStudyEngine');
-    return staticLookupStudyNotes({
-      message: params.message,
-      topicId: params.topicId,
-    });
-  }
-
-  const res = await fetch(apiUrl('/api/ai/tutor'), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(params.token ? { Authorization: `Bearer ${params.token}` } : {}),
-    },
-    body: JSON.stringify({
-      message: params.message,
-      history: params.history,
-      topicId: params.topicId,
-      weakTopicIds: params.weakTopicIds,
-    }),
-  });
-  const data = (await res.json()) as { reply?: string; error?: string };
-  if (!res.ok) throw new Error(data.error || 'AI Tutor could not respond.');
-  return data.reply || '';
 }

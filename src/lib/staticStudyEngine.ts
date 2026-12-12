@@ -1,9 +1,4 @@
-import {
-  RMC_FLASHCARDS,
-  RMC_LESSONS,
-  RMC_QUESTIONS,
-  RMC_TOPICS,
-} from '../data/rmcCurriculum';
+import { RMC_QUESTIONS } from '../data/rmcCurriculum';
 import { RMC_QUESTION_KEYS } from '../../server/rmcQuestionBank';
 import type { ExamTopicBreakdown, QuestionItem } from './types';
 
@@ -266,64 +261,4 @@ export function staticSubmitExam(params: {
     recommendedTopicIds,
     detailedResults,
   };
-}
-
-export function staticLookupStudyNotes(params: {
-  message: string;
-  topicId?: string;
-}): string {
-  const query = params.message.toLowerCase();
-  const stopWords = new Set(['what', 'how', 'when', 'where', 'this', 'that', 'with', 'from', 'explain', 'compare', 'about', 'here', 'keys', 'traps', 'simple', 'simply']);
-  const tokens = query
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((t) => t.length >= 3 && !stopWords.has(t));
-
-  const candidateLessons =
-    params.topicId && params.topicId !== 'ALL'
-      ? RMC_LESSONS.filter((l) => l.topicId === params.topicId)
-      : RMC_LESSONS;
-
-  const scoredLessons = candidateLessons
-    .map((lesson) => {
-      const haystack = `${lesson.title} ${lesson.summary} ${lesson.details || ''} ${(lesson.workflowSteps || []).join(' ')} ${lesson.watchOut || ''}`.toLowerCase();
-      let score = 0;
-      for (const tok of tokens) {
-        if (haystack.includes(tok)) score += 1;
-      }
-      return { lesson, score };
-    })
-    .sort((a, b) => b.score - a.score);
-
-  const topLesson = scoredLessons[0]?.lesson ?? candidateLessons[0];
-  const topic = RMC_TOPICS.find((t) => t.id === (topLesson?.topicId || params.topicId));
-  const card = RMC_FLASHCARDS.find((c) => c.topicId === topLesson?.topicId);
-
-  const lines: string[] = [];
-  if (topic) {
-    lines.push(`${topic.title}`);
-    lines.push(topic.overview);
-  }
-  if (topLesson) {
-    lines.push('');
-    lines.push(`Key Concept — ${topLesson.title}:`);
-    lines.push(topLesson.summary);
-    if (topLesson.workflowSteps && topLesson.workflowSteps.length > 0) {
-      lines.push('');
-      lines.push('Workflow:');
-      topLesson.workflowSteps.slice(0, 5).forEach((s, i) => lines.push(`${i + 1}. ${s}`));
-    }
-    if (topLesson.watchOut) {
-      lines.push('');
-      lines.push(`Exam Watch-Out: ${topLesson.watchOut}`);
-    }
-  }
-  if (card) {
-    lines.push('');
-    lines.push(`Quick Memory Card: ${card.front} -> ${card.back}`);
-  }
-  lines.push('');
-  lines.push('(Static GitHub Pages mode: answered from built-in RMC study notes. Live Gemini chat activates automatically when connected to a backend server.)');
-
-  return lines.join('\n');
 }

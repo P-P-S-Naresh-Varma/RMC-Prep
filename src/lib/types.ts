@@ -5,8 +5,7 @@ export type AppSection =
   | 'feed'
   | 'modules'
   | 'tests'
-  | 'progress'
-  | 'ai-tutor';
+  | 'progress';
 
 export type ExperienceLevel = 'BEGINNER' | 'INTERMEDIATE' | 'EXPERIENCED';
 

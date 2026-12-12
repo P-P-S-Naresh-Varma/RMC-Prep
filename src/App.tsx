@@ -7,11 +7,9 @@ import {
   LogOut,
   Mail,
   RefreshCw,
-  Sparkles,
   Target,
   WifiOff,
 } from 'lucide-react';
-import { AiTutorView } from './components/AiTutorView';
 import { AuthModal } from './components/AuthModal';
 import { DoomScrollLearnView } from './components/DoomScrollLearnView';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -376,15 +374,6 @@ function AppWorkspace() {
             onStartTopicTest={handleStartTopicTest}
           />
         );
-      case 'ai-tutor':
-        return (
-          <AiTutorView
-            topics={RMC_TOPICS}
-            lessons={RMC_LESSONS}
-            questionAttempts={questionAttempts}
-            initialTopicId={feedTopicId === 'ALL' ? undefined : feedTopicId}
-          />
-        );
       default:
         return null;
     }
@@ -424,20 +413,6 @@ function AppWorkspace() {
             );
           })}
 
-          <div className="pt-3 mt-3 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => navigateTo('ai-tutor')}
-              className={`w-full min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-colors text-left ${
-                section === 'ai-tutor'
-                  ? 'bg-navy-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>Ask AI</span>
-            </button>
-          </div>
         </nav>
 
         <div className="p-3 border-t border-slate-200">
@@ -462,19 +437,6 @@ function AppWorkspace() {
           RMC Exam Prep
         </button>
 
-        <button
-          type="button"
-          onClick={() => navigateTo('ai-tutor')}
-          aria-label="Ask AI"
-          className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 ${
-            section === 'ai-tutor'
-              ? 'bg-navy-900 text-white'
-              : 'bg-slate-100 text-slate-700'
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          AI
-        </button>
       </header>
 
       {/* Main Content */}
