@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, Send, Sparkles } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { askStudyCoach, isStaticStudyMode } from '../lib/apiClient';
 import type { Lesson, QuestionAttemptRecord, Topic } from '../lib/types';
 
 interface AiTutorViewProps {
@@ -61,23 +62,15 @@ export const AiTutorView: React.FC<AiTutorViewProps> = ({
 
     try {
       const token = await getIdToken();
-      const res = await fetch('/api/ai/tutor', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          message: trimmed,
-          history: messages.slice(-8),
-          topicId: selectedTopicId,
-          weakTopicIds,
-        }),
+      const reply = await askStudyCoach({
+        message: trimmed,
+        history: messages.slice(-8),
+        topicId: selectedTopicId,
+        weakTopicIds,
+        token,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'AI Tutor could not respond.');
 
-      setMessages([...nextHistory, { role: 'model', text: data.reply }]);
+      setMessages([...nextHistory, { role: 'model', text: reply }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to reach AI Tutor.');
     } finally {
@@ -111,7 +104,11 @@ export const AiTutorView: React.FC<AiTutorViewProps> = ({
             <div className="space-y-4 py-2">
               <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
                 <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>Ask about any FRC, Security, AAC, or AFC concept.</span>
+                <span>
+                  {isStaticStudyMode
+                    ? 'Search built-in FRC, Security, AAC, and AFC study notes.'
+                    : 'Ask about any FRC, Security, AAC, or AFC concept.'}
+                </span>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-2">

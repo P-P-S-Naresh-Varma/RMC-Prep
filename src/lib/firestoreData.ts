@@ -181,9 +181,16 @@ export async function recordLessonCompletion(params: {
 }) {
   const id = sanitizeId(`${params.userId}_${params.lessonId}`);
   const ref = doc(db, 'learning_progress', id);
+  let exists = false;
   try {
     const existing = await getDoc(ref);
-    if (existing.exists()) {
+    exists = existing.exists();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `learning_progress/${id}`);
+  }
+
+  try {
+    if (exists) {
       await updateDoc(ref, {
         completed: params.completed,
         ...(typeof params.knowledgeCheckScore === 'number'
@@ -256,8 +263,8 @@ export async function saveQuestionAttempt(params: {
   const id = sanitizeId(
     `qa_${params.userId.slice(0, 12)}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
   );
-  // Deployed firestore.rules enforces 0 <= selectedIndex <= 3
-  const boundedIndex = Math.min(3, Math.max(0, Math.trunc(params.selectedIndex)));
+  // Deployed firestore.rules enforces 0 <= selectedIndex <= 10
+  const boundedIndex = Math.min(10, Math.max(0, Math.trunc(params.selectedIndex)));
   try {
     await setDoc(doc(db, 'question_attempts', id), {
       id,
@@ -325,13 +332,23 @@ export async function setBookmarkState(params: {
 }) {
   const id = sanitizeId(`${params.userId}_${params.itemType}_${params.itemId}`);
   const ref = doc(db, 'bookmarks', id);
+
+  let exists = false;
+  try {
+    const snap = await getDoc(ref);
+    exists = snap.exists();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `bookmarks/${id}`);
+  }
+
   try {
     if (!params.state) {
-      await deleteDoc(ref);
+      if (exists) {
+        await deleteDoc(ref);
+      }
       return null;
     }
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
+    if (exists) {
       await updateDoc(ref, {
         state: params.state,
         updatedAt: serverTimestamp(),

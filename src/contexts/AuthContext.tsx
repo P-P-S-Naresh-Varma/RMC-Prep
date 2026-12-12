@@ -39,6 +39,9 @@ function formatAuthError(err: unknown): string {
   const code = (err as { code?: string })?.code ?? '';
   const message = err instanceof Error ? err.message : String(err);
 
+  if (code === 'auth/unauthorized-domain') {
+    return `Domain "${window.location.hostname}" is not yet authorized for Firebase Sign-In. Add it in Firebase Console > Authentication > Settings > Authorized domains.`;
+  }
   if (code === 'auth/operation-not-allowed') {
     return 'Email/Password sign-in is not enabled yet in the Firebase Console (Authentication > Sign-in method > Email/Password). Use Google Sign-In now, or ask the administrator to enable Email/Password.';
   }

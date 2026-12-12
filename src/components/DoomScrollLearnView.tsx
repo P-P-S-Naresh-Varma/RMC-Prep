@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { checkPracticeAnswer } from '../lib/apiClient';
 import {
   recordLessonCompletion,
   saveQuestionAttempt,
@@ -289,25 +290,11 @@ export const DoomScrollLearnView: React.FC<DoomScrollLearnViewProps> = ({
     });
     try {
       const token = await getIdToken();
-      const res = await fetch('/api/practice/check', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          questionId: question.id,
-          selectedIndices,
-        }),
+      const data = await checkPracticeAnswer({
+        questionId: question.id,
+        selectedIndices,
+        token,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setQErrors((prev) => ({
-          ...prev,
-          [question.id]: data?.error || 'Could not verify answer right now.',
-        }));
-        return;
-      }
       setQFeedback((prev) => ({
         ...prev,
         [question.id]: {
@@ -327,10 +314,11 @@ export const DoomScrollLearnView: React.FC<DoomScrollLearnViewProps> = ({
         mode: 'SCROLL_FEED',
       });
       onAttemptSaved(saved);
-    } catch {
+    } catch (err) {
       setQErrors((prev) => ({
         ...prev,
-        [question.id]: 'Network error while checking answer.',
+        [question.id]:
+          err instanceof Error ? err.message : 'Could not verify answer right now.',
       }));
     } finally {
       setBusyId(null);

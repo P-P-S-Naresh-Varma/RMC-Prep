@@ -32,6 +32,11 @@ service cloud.firestore {
       return isVerifiedUser() && request.auth.uid == userId;
     }
 
+    function isUserPrefixedId(docId) {
+      return docId.size() > request.auth.uid.size() + 1
+        && docId[0:request.auth.uid.size() + 1] == request.auth.uid + '_';
+    }
+
     // --- Validation Blueprints ---
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
@@ -89,7 +94,7 @@ service cloud.firestore {
         && isValidId(data.userId)
         && isValidId(data.questionId)
         && isValidId(data.topicId)
-        && data.selectedIndex is int && data.selectedIndex >= 0 && data.selectedIndex <= 3
+        && data.selectedIndex is int && data.selectedIndex >= 0 && data.selectedIndex <= 10
         && data.isCorrect is bool
         && (!('mode' in data) || (data.mode is string && data.mode.size() <= 64))
         && data.createdAt is timestamp
@@ -194,12 +199,14 @@ service cloud.firestore {
     }
 
     match /bookmarks/{bookmarkId} {
-      allow get: if isValidId(bookmarkId) && isVerifiedUser() && existing().userId == request.auth.uid;
+      allow get: if isValidId(bookmarkId) && isVerifiedUser() && (
+        (resource == null && isUserPrefixedId(bookmarkId)) ||
+        (resource != null && existing().userId == request.auth.uid)
+      );
       allow list: if isVerifiedUser() && resource.data.userId == request.auth.uid;
       allow create: if isValidId(bookmarkId)
         && isVerifiedUser()
-        && bookmarkId.size() > request.auth.uid.size() + 1
-        && bookmarkId[0:request.auth.uid.size() + 1] == request.auth.uid + '_'
+        && isUserPrefixedId(bookmarkId)
         && isValidBookmark(incoming())
         && incoming().id == bookmarkId
         && incoming().userId == request.auth.uid
@@ -218,12 +225,14 @@ service cloud.firestore {
     }
 
     match /learning_progress/{progressId} {
-      allow get: if isValidId(progressId) && isVerifiedUser() && existing().userId == request.auth.uid;
+      allow get: if isValidId(progressId) && isVerifiedUser() && (
+        (resource == null && isUserPrefixedId(progressId)) ||
+        (resource != null && existing().userId == request.auth.uid)
+      );
       allow list: if isVerifiedUser() && resource.data.userId == request.auth.uid;
       allow create: if isValidId(progressId)
         && isVerifiedUser()
-        && progressId.size() > request.auth.uid.size() + 1
-        && progressId[0:request.auth.uid.size() + 1] == request.auth.uid + '_'
+        && isUserPrefixedId(progressId)
         && isValidLearningProgress(incoming())
         && incoming().id == progressId
         && incoming().userId == request.auth.uid

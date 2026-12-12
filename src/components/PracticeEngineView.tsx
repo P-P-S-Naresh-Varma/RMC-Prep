@@ -11,6 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { checkPracticeAnswer } from '../lib/apiClient';
 import { saveQuestionAttempt, setBookmarkState } from '../lib/firestoreData';
 import type {
   BookmarkRecord,
@@ -218,19 +219,11 @@ export const PracticeEngineView: React.FC<PracticeEngineViewProps> = ({
     setError(null);
     try {
       const token = await getIdToken();
-      const res = await fetch('/api/practice/check', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          questionId: currentQuestion.id,
-          selectedIndices: selectedOptions,
-        }),
+      const data = await checkPracticeAnswer({
+        questionId: currentQuestion.id,
+        selectedIndices: selectedOptions,
+        token,
       });
-      const data = (await res.json()) as VerifiedAnswerFeedback & { error?: string };
-      if (!res.ok) throw new Error(data.error || 'Failed to verify answer.');
 
       setFeedback(data);
       const nextStats = {

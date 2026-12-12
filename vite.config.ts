@@ -6,7 +6,12 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const isStaticPages = process.env.VITE_STATIC_MODE === 'true';
+  const manifestScope = isStaticPages ? './' : '/';
+  const iconPrefix = isStaticPages ? '' : '/';
+
   return {
+    base: manifestScope,
     plugins: [
       react(),
       tailwindcss(),
@@ -14,7 +19,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
-          id: '/',
+          id: manifestScope,
           name: 'RMC Exam Accelerator',
           short_name: 'RMC Prep',
           description:
@@ -22,23 +27,23 @@ export default defineConfig(() => {
           theme_color: '#0F1E36',
           background_color: '#F8FAFC',
           display: 'standalone',
-          start_url: '/',
-          scope: '/',
+          start_url: manifestScope,
+          scope: manifestScope,
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: `${iconPrefix}pwa-192x192.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: `${iconPrefix}pwa-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: `${iconPrefix}pwa-maskable-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -47,6 +52,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          navigateFallback: isStaticPages ? 'index.html' : '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         },
@@ -67,6 +73,13 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
+          }
+          if (isStaticPages) {
+            const indexHtml = path.resolve(distDir, 'index.html');
+            const fallback404 = path.resolve(distDir, '404.html');
+            if (fs.existsSync(indexHtml)) {
+              fs.copyFileSync(indexHtml, fallback404);
+            }
           }
         },
       },

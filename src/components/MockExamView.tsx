@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { startExamSession, submitExamSession } from '../lib/apiClient';
 import { saveExamAttempt } from '../lib/firestoreData';
 import type {
   AssessmentConfig,
@@ -120,24 +121,16 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     setResult(null);
     try {
       const token = await getIdToken();
-      const res = await fetch('/api/exams/start', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          kind: params.kind,
-          title: params.title,
-          timeLimitMinutes: params.timeLimit,
-          questionCount: params.questionCount,
-          topicId: params.topicId,
-          subjectId: params.subjectId,
-          randomizeOptions: false,
-        }),
+      const data = await startExamSession({
+        kind: params.kind,
+        title: params.title,
+        timeLimitMinutes: params.timeLimit,
+        questionCount: params.questionCount,
+        topicId: params.topicId,
+        subjectId: params.subjectId,
+        randomizeOptions: false,
+        token,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not start exam session.');
 
       setSessionId(data.sessionId);
       setOpaqueToken(data.opaqueSessionToken);
@@ -248,21 +241,13 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     try {
       const token = await getIdToken();
       const durationSeconds = Math.max(0, totalSecondsAllocated - secondsLeft);
-      const res = await fetch('/api/exams/submit', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          sessionId,
-          opaqueSessionToken: opaqueToken,
-          answers,
-          durationSeconds,
-        }),
+      const data = await submitExamSession({
+        sessionId,
+        opaqueSessionToken: opaqueToken,
+        answers,
+        durationSeconds,
+        token,
       });
-      const data = (await res.json()) as ExamResultPayload & { error?: string };
-      if (!res.ok) throw new Error(data.error || 'Failed to score exam.');
 
       setResult(data);
       setSessionId(null);
