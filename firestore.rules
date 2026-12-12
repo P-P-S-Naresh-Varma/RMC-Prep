@@ -1,0 +1,244 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'role', 'experienceLevel', 'targetDays',
+          'dailyMinutes', 'streakDays', 'lastStudyDate', 'lastTopicId',
+          'lastLessonId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role == 'STUDENT'
+        && (!('experienceLevel' in data) || data.experienceLevel in ['BEGINNER', 'INTERMEDIATE', 'EXPERIENCED'])
+        && (!('targetDays' in data) || (data.targetDays is int && data.targetDays >= 1 && data.targetDays <= 90))
+        && (!('dailyMinutes' in data) || (data.dailyMinutes is int && data.dailyMinutes >= 5 && data.dailyMinutes <= 720))
+        && (!('streakDays' in data) || (data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650))
+        && (!('lastStudyDate' in data) || (data.lastStudyDate is string && data.lastStudyDate.size() <= 32))
+        && (!('lastTopicId' in data) || (data.lastTopicId is string && data.lastTopicId.size() <= 128))
+        && (!('lastLessonId' in data) || (data.lastLessonId is string && data.lastLessonId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamAttempt(data) {
+      return data.keys().hasAll(['id', 'userId', 'kind', 'totalQuestions', 'correctCount', 'accuracyPercent', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'kind', 'assessmentId', 'title', 'totalQuestions', 'correctCount', 'accuracyPercent', 'durationSeconds', 'topicBreakdown', 'recommendedTopicIds', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.kind in ['MOCK_EXAM', 'TOPIC_ASSESSMENT']
+        && (!('assessmentId' in data) || (data.assessmentId is string && data.assessmentId.size() <= 128))
+        && (!('title' in data) || (data.title is string && data.title.size() <= 200))
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.totalQuestions
+        && (data.accuracyPercent is number) && data.accuracyPercent >= 0 && data.accuracyPercent <= 100
+        && (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400))
+        && (!('topicBreakdown' in data) || (data.topicBreakdown is list && data.topicBreakdown.size() <= 50 && (data.topicBreakdown.size() == 0 || data.topicBreakdown[0] is map)))
+        && (!('recommendedTopicIds' in data) || (data.recommendedTopicIds is list && data.recommendedTopicIds.size() <= 20 && (data.recommendedTopicIds.size() == 0 || data.recommendedTopicIds[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuestionAttempt(data) {
+      return data.keys().hasAll(['id', 'userId', 'questionId', 'topicId', 'selectedIndex', 'isCorrect', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'questionId', 'topicId', 'selectedIndex', 'isCorrect', 'mode', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && isValidId(data.questionId)
+        && isValidId(data.topicId)
+        && data.selectedIndex is int && data.selectedIndex >= 0 && data.selectedIndex <= 3
+        && data.isCorrect is bool
+        && (!('mode' in data) || (data.mode is string && data.mode.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data) {
+      return data.keys().hasAll(['id', 'userId', 'itemType', 'itemId', 'state', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'itemType', 'itemId', 'topicId', 'state', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.itemType in ['QUESTION', 'FLASHCARD', 'LESSON']
+        && isValidId(data.itemId)
+        && (!('topicId' in data) || (data.topicId is string && data.topicId.size() <= 128))
+        && data.state in ['BOOKMARKED', 'FLAGGED', 'REMEMBERED', 'NEEDS_REVISION']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLearningProgress(data) {
+      return data.keys().hasAll(['id', 'userId', 'topicId', 'lessonId', 'completed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'topicId', 'lessonId', 'completed', 'knowledgeCheckScore', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && isValidId(data.topicId)
+        && isValidId(data.lessonId)
+        && data.completed is bool
+        && (!('knowledgeCheckScore' in data) || (data.knowledgeCheckScore is number && data.knowledgeCheckScore >= 0 && data.knowledgeCheckScore <= 100))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().role == 'STUDENT'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'experienceLevel', 'targetDays', 'dailyMinutes',
+          'streakDays', 'lastStudyDate', 'lastTopicId', 'lastLessonId', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(docId)
+          && isOwner(userId)
+          && isValidUserPrivate(incoming())
+          && incoming().uid == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId)
+          && isOwner(userId)
+          && isValidUserPrivate(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'photoURL', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    match /exam_attempts/{attemptId} {
+      allow get: if isValidId(attemptId) && isVerifiedUser() && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(attemptId)
+        && isVerifiedUser()
+        && isValidExamAttempt(incoming())
+        && incoming().id == attemptId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /question_attempts/{attemptId} {
+      allow get: if isValidId(attemptId) && isVerifiedUser() && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(attemptId)
+        && isVerifiedUser()
+        && isValidQuestionAttempt(incoming())
+        && incoming().id == attemptId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /bookmarks/{bookmarkId} {
+      allow get: if isValidId(bookmarkId) && isVerifiedUser() && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(bookmarkId)
+        && isVerifiedUser()
+        && bookmarkId.size() > request.auth.uid.size() + 1
+        && bookmarkId[0:request.auth.uid.size() + 1] == request.auth.uid + '_'
+        && isValidBookmark(incoming())
+        && incoming().id == bookmarkId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(bookmarkId)
+        && isVerifiedUser()
+        && isValidBookmark(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['state', 'updatedAt']);
+      allow delete: if isValidId(bookmarkId) && isVerifiedUser() && existing().userId == request.auth.uid;
+    }
+
+    match /learning_progress/{progressId} {
+      allow get: if isValidId(progressId) && isVerifiedUser() && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(progressId)
+        && isVerifiedUser()
+        && progressId.size() > request.auth.uid.size() + 1
+        && progressId[0:request.auth.uid.size() + 1] == request.auth.uid + '_'
+        && isValidLearningProgress(incoming())
+        && incoming().id == progressId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(progressId)
+        && isVerifiedUser()
+        && isValidLearningProgress(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'knowledgeCheckScore', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}
